@@ -6,7 +6,7 @@ import tensorflow as tf
 
 from sklearn.model_selection import train_test_split
 
-EPOCHS = 10
+EPOCHS = 25
 IMG_WIDTH = 30
 IMG_HEIGHT = 30
 NUM_CATEGORIES = 43
@@ -32,8 +32,8 @@ def main():
     model = get_model()
 
     # Fit model on training data
-    #model.fit(x_train, y_train, epochs=EPOCHS)
-    model.fit(x_train, y_train, epochs=EPOCHS, batch_size=16)
+    model.fit(x_train, y_train, epochs=EPOCHS)
+    #model.fit(x_train, y_train, epochs=35, batch_size=22)
     # Evaluate neural network performance
     model.evaluate(x_test,  y_test, verbose=2)
 
@@ -86,24 +86,26 @@ def get_model():
     The output layer should have `NUM_CATEGORIES` units, one for each category.
     """
     model = tf.keras.models.Sequential([
-        tf.keras.layers.Conv2D(32, (3, 3), activation="relu", input_shape=(IMG_WIDTH, IMG_HEIGHT, 3)),
+        tf.keras.layers.Conv2D(64, (3, 3), activation="relu", input_shape=(IMG_WIDTH, IMG_HEIGHT, 3)),
         tf.keras.layers.MaxPooling2D(pool_size=(2, 2)),
 
-        tf.keras.layers.Conv2D(32, (3, 3), activation="relu"),
+        tf.keras.layers.Conv2D(64, (3, 3), activation="relu"),
         tf.keras.layers.MaxPooling2D(pool_size=(2, 2)),
 
         # needed to convert to fully connected layers part
         tf.keras.layers.Flatten(),
 
-        #tf.keras.layers.Dropout(0.3),
+        tf.keras.layers.Dropout(0.3),
 
-        tf.keras.layers.Dense(128, activation="relu"),
+        tf.keras.layers.Dense(192, activation="relu"),
 
-        tf.keras.layers.Dense(64, activation="relu"),
+        tf.keras.layers.Dense(96, activation="relu"),
 
-        tf.keras.layers.Dense(NUM_CATEGORIES, activation="softmax") # output layer with NUM_CATEGORIES units and softmax activation for multi-class classification
+        tf.keras.layers.Dense(NUM_CATEGORIES, activation="softmax") # output layer with NUM_CATEGORIES units and softmax activation for multiple class classification
 
     ])
+
+    model.summary()
 
     model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"])
 
