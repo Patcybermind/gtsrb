@@ -1,0 +1,10 @@
+{
+    "files.exclude": {
+        "**/gtsrb": true
+    },
+    "search.exclude": {
+        "**/gtsrb": true
+    },
+    "python.analysis.exclude": [
+        "**/gtsrb"
+    ]

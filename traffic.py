@@ -32,8 +32,8 @@ def main():
     model = get_model()
 
     # Fit model on training data
-    model.fit(x_train, y_train, epochs=EPOCHS)
-
+    #model.fit(x_train, y_train, epochs=EPOCHS)
+    model.fit(x_train, y_train, epochs=EPOCHS, batch_size=16)
     # Evaluate neural network performance
     model.evaluate(x_test,  y_test, verbose=2)
 
@@ -95,12 +95,19 @@ def get_model():
         # needed to convert to fully connected layers part
         tf.keras.layers.Flatten(),
 
+        #tf.keras.layers.Dropout(0.3),
+
         tf.keras.layers.Dense(128, activation="relu"),
+
         tf.keras.layers.Dense(64, activation="relu"),
 
-        tf.keras.layers.Dense(NUM_CATEGORIES, activation="softmax")
+        tf.keras.layers.Dense(NUM_CATEGORIES, activation="softmax") # output layer with NUM_CATEGORIES units and softmax activation for multi-class classification
 
     ])
+
+    model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"])
+
+    return model
 
 
 if __name__ == "__main__":

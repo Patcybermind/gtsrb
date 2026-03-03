@@ -3,7 +3,7 @@ FROM tensorflow/tensorflow:2.15.0-gpu
 
 # Install extra Python packages
 RUN pip install --upgrade pip
-RUN pip install matplotlib pandas jupyter pygame opencv-python scikit-learn
+RUN pip install matplotlib pandas jupyter pygame opencv-python scikit-learn "numpy<2"
 
 # install system dependencies needed for pygame GUI support and fonts
 # - xvfb: a virtual framebuffer for headless display
@@ -30,6 +30,9 @@ RUN groupadd -g $USER_GID $USERNAME \
 # Switch to non-root user
 USER $USERNAME
 WORKDIR /workspace
+
+# setup git config for the user
+RUN git config --global user.name "pat" && git config --global user.email "pato.gonzalezcabrera@gmail.com"
 
 # helper entrypoint: warn about X11 display forwarding
 COPY --chown=$USERNAME:$USERNAME start.sh /usr/local/bin/start.sh
