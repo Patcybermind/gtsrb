@@ -3,7 +3,7 @@ FROM tensorflow/tensorflow:2.15.0-gpu
 
 # Install extra Python packages
 RUN pip install --upgrade pip
-RUN pip install matplotlib pandas jupyter pygame
+RUN pip install matplotlib pandas jupyter pygame opencv-python scikit-learn
 
 # install system dependencies needed for pygame GUI support and fonts
 # - xvfb: a virtual framebuffer for headless display

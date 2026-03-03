@@ -58,7 +58,25 @@ def load_data(data_dir):
     be a list of integer labels, representing the categories for each of the
     corresponding `images`.
     """
-    raise NotImplementedError
+    # folder structure is data_dir/category/image.ppm category is an integer from 0 to NUM_CATEGORIES - 1 and we will resize images to a standard IMG_WIDTH x IMG_HEIGHT x 3
+    
+    images = []
+    labels = []
+
+    for category in range(NUM_CATEGORIES): # range already starts at 0 and ends at NUM_CATEGORIES - 1
+
+        # path to category directory is data_dir/category category being an int
+        category_dir = os.path.join(data_dir, str(category))
+        
+        for filename in os.listdir(category_dir):
+        
+            image_path = os.path.join(category_dir, filename)
+            image = cv2.imread(image_path)
+            image = cv2.resize(image, (IMG_WIDTH, IMG_HEIGHT))
+            images.append(image)
+            labels.append(category)
+
+    return images, labels
 
 
 def get_model():
@@ -67,7 +85,22 @@ def get_model():
     `input_shape` of the first layer is `(IMG_WIDTH, IMG_HEIGHT, 3)`.
     The output layer should have `NUM_CATEGORIES` units, one for each category.
     """
-    raise NotImplementedError
+    model = tf.keras.models.Sequential([
+        tf.keras.layers.Conv2D(32, (3, 3), activation="relu", input_shape=(IMG_WIDTH, IMG_HEIGHT, 3)),
+        tf.keras.layers.MaxPooling2D(pool_size=(2, 2)),
+
+        tf.keras.layers.Conv2D(32, (3, 3), activation="relu"),
+        tf.keras.layers.MaxPooling2D(pool_size=(2, 2)),
+
+        # needed to convert to fully connected layers part
+        tf.keras.layers.Flatten(),
+
+        tf.keras.layers.Dense(128, activation="relu"),
+        tf.keras.layers.Dense(64, activation="relu"),
+
+        tf.keras.layers.Dense(NUM_CATEGORIES, activation="softmax")
+
+    ])
 
 
 if __name__ == "__main__":
