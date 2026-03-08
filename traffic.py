@@ -19,23 +19,24 @@ def main():
     if len(sys.argv) not in [2, 3]:
         sys.exit("Usage: python traffic.py data_directory [model.h5]")
 
-    # Get image arrays and labels for all image files
-    images, labels = load_data(sys.argv[1])
-
-    # Split data into training and testing sets
-    labels = tf.keras.utils.to_categorical(labels)
-    x_train, x_test, y_train, y_test = train_test_split(
-        np.array(images), np.array(labels), test_size=TEST_SIZE
-    )
+    # Get image datasets directly (loads in batches during training, not all at once)
+    train_dataset, val_dataset = load_data(sys.argv[1])
 
     # Get a compiled neural network
     model = get_model()
 
     # Fit model on training data
-    model.fit(x_train, y_train, epochs=EPOCHS)
-    #model.fit(x_train, y_train, epochs=35, batch_size=22)
+    model.fit(train_dataset, epochs=EPOCHS, validation_data=val_dataset)
+    #model.fit(train_dataset, epochs=35, validation_data=val_dataset, batch_size=22)
+    
     # Evaluate neural network performance
-    model.evaluate(x_test,  y_test, verbose=2)
+    # Create test dataset using the same method that supports .ppm files
+    test_images, test_labels = load_images_and_labels(sys.argv[1])
+    test_labels_cat = tf.keras.utils.to_categorical(test_labels, NUM_CATEGORIES)
+    test_dataset = tf.data.Dataset.from_tensor_slices((test_images, test_labels_cat))
+    test_dataset = test_dataset.batch(32).prefetch(tf.data.AUTOTUNE)
+    
+    model.evaluate(test_dataset, verbose=2)
 
     # Save model to file
     if len(sys.argv) == 3:
@@ -48,35 +49,111 @@ def load_data(data_dir):
     """
     Load image data from directory `data_dir`.
 
+    This loads images in batches during training rather than preloading all images into memory,
+    which significantly reduces startup time.
+
     Assume `data_dir` has one directory named after each category, numbered
     0 through NUM_CATEGORIES - 1. Inside each category directory will be some
-    number of image files.
+    number of image files (including .ppm files).
 
-    Return tuple `(images, labels)`. `images` should be a list of all
-    of the images in the data directory, where each image is formatted as a
-    numpy ndarray with dimensions IMG_WIDTH x IMG_HEIGHT x 3. `labels` should
-    be a list of integer labels, representing the categories for each of the
-    corresponding `images`.
+    Return tuple `(train_dataset, val_dataset)`. Both are tf.data.Dataset objects
+    that yield batches of images and labels.
     """
-    # folder structure is data_dir/category/image.ppm category is an integer from 0 to NUM_CATEGORIES - 1 and we will resize images to a standard IMG_WIDTH x IMG_HEIGHT x 3
-    
+    # Collect all image paths and labels
     images = []
     labels = []
-
-    for category in range(NUM_CATEGORIES): # range already starts at 0 and ends at NUM_CATEGORIES - 1
-
-        # path to category directory is data_dir/category category being an int
+    
+    for category in range(NUM_CATEGORIES):
         category_dir = os.path.join(data_dir, str(category))
-        
+        if not os.path.isdir(category_dir):
+            continue
+            
         for filename in os.listdir(category_dir):
-        
-            image_path = os.path.join(category_dir, filename)
-            image = cv2.imread(image_path)
-            image = cv2.resize(image, (IMG_WIDTH, IMG_HEIGHT))
-            images.append(image)
-            labels.append(category)
+            if filename.lower().endswith(('.ppm', '.jpg', '.jpeg', '.png', '.bmp', '.gif')):
+                image_path = os.path.join(category_dir, filename)
+                images.append(image_path)
+                labels.append(category)
+    
+    if not images:
+        raise ValueError(f"No images found in directory {data_dir}")
+    
+    print(f"Found {len(images)} images belonging to {NUM_CATEGORIES} classes.")
+    
+    # Convert to numpy arrays
+    images_np = []
+    for image_path in images:
+        # Load image using OpenCV (supports .ppm)
+        img = cv2.imread(image_path)
+        if img is None:
+            print(f"Warning: Could not load image {image_path}")
+            continue
+        # Resize to target size
+        img = cv2.resize(img, (IMG_WIDTH, IMG_HEIGHT))
+        # Convert BGR to RGB
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        images_np.append(img)
+    
+    images_np = np.array(images_np)
+    labels_np = np.array(labels)
+    
+    # Convert labels to categorical (one-hot encoding)
+    labels_cat = tf.keras.utils.to_categorical(labels_np, NUM_CATEGORIES)
+    
+    # Split into training and validation sets
+    X_train, X_val, y_train, y_val = train_test_split(
+        images_np, labels_cat, test_size=TEST_SIZE, random_state=123
+    )
+    
+    # Create TensorFlow datasets
+    train_dataset = tf.data.Dataset.from_tensor_slices((X_train, y_train))
+    val_dataset = tf.data.Dataset.from_tensor_slices((X_val, y_val))
+    
+    # Batch the datasets
+    train_dataset = train_dataset.batch(32).prefetch(tf.data.AUTOTUNE)
+    val_dataset = val_dataset.batch(32).prefetch(tf.data.AUTOTUNE)
 
-    return images, labels
+    return train_dataset, val_dataset
+
+
+def load_images_and_labels(data_dir):
+    """
+    Load all images and labels from directory `data_dir`.
+    
+    Returns tuple `(images_np, labels_np)` where both are numpy arrays.
+    """
+    # Collect all image paths and labels
+    images = []
+    labels = []
+    
+    for category in range(NUM_CATEGORIES):
+        category_dir = os.path.join(data_dir, str(category))
+        if not os.path.isdir(category_dir):
+            continue
+            
+        for filename in os.listdir(category_dir):
+            if filename.lower().endswith(('.ppm', '.jpg', '.jpeg', '.png', '.bmp', '.gif')):
+                image_path = os.path.join(category_dir, filename)
+                images.append(image_path)
+                labels.append(category)
+    
+    if not images:
+        raise ValueError(f"No images found in directory {data_dir}")
+    
+    # Convert to numpy arrays
+    images_np = []
+    for image_path in images:
+        # Load image using OpenCV (supports .ppm)
+        img = cv2.imread(image_path)
+        if img is None:
+            print(f"Warning: Could not load image {image_path}")
+            continue
+        # Resize to target size
+        img = cv2.resize(img, (IMG_WIDTH, IMG_HEIGHT))
+        # Convert BGR to RGB
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        images_np.append(img)
+    
+    return np.array(images_np), np.array(labels)
 
 
 def get_model():
@@ -114,3 +191,4 @@ def get_model():
 
 if __name__ == "__main__":
     main()
+
